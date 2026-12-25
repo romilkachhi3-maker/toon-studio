@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toon Studio</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#3b2a78">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f0fb,#171232);--ink:light-dark(#21184a,#eeeaff);--hi:#ffc83d}
+body{margin:0 auto;max-width:34rem;padding:0 1rem 3rem;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{margin:0 -1rem;padding:1rem;border-top:18px solid;border-image:repeating-linear-gradient(120deg,#21184a 0 24px,var(--hi) 24px 48px) 18}
+h1{margin:0;font-size:2rem}label{display:block;margin-top:1rem;font-weight:600}
+input,select,textarea,button{box-sizing:border-box;width:100%;font:inherit;padding:.7rem;border-radius:8px;border:2px solid #7866c4}
+input[type=checkbox]{width:auto}button{margin-top:1.5rem;background:var(--hi);color:#21184a;font-weight:700}video{width:100%;max-height:75vh;margin-top:1rem}
+</style></head><body>
+<header><h1>Toon Studio</h1></header>
+<label>Server address<input id="server" type="url" placeholder="https://….trycloudflare.com"></label>
+<label>Server password<input id="token" type="password"></label>
+<label>Make a video from<select id="mode"><option value="text">Text</option><option value="image">Image (first frame)</option><option value="story">Story (one scene per line)</option></select></label>
+<label>Character description, repeated in every scene<input id="character" placeholder="a small boy with round glasses and a red kurta"></label>
+<label>Picture (first frame, or character reference for text and story)<input id="image" type="file" accept="image/*"></label>
+<label>Scene (English) | Hindi voice line<textarea id="script" rows="5" placeholder="He waves in a sunny village | नमस्ते दोस्तों!"></textarea></label>
+<label>Shape<select id="ratio"><option>9:16</option><option>16:9</option></select></label>
+<label><input id="green" type="checkbox"> Green screen background</label>
+<button id="go">Make video</button><p id="status" role="status"></p><div id="out"></div>
+<script>
+const $=id=>document.getElementById(id);
+for(const k of ['server','token','character','script']){try{$(k).value=localStorage[k]||''}catch{} $(k).oninput=()=>{try{localStorage[k]=$(k).value}catch{}}}
+$('go').onclick=async()=>{
+  const base=$('server').value.replace(/\/+$/,''),headers={'X-Token':$('token').value},data=new FormData();
+  for(const k of ['mode','character','script','ratio'])data.append(k,$(k).value);
+  data.append('green',$('green').checked);if($('image').files[0])data.append('image',$('image').files[0]);
+  const call=async(path,opt={})=>{const r=await fetch(base+path,{...opt,headers});if(!r.ok)throw Error((await r.json()).detail);return r.json()};
+  $('go').disabled=true;$('out').textContent='';
+  try{
+    const {id}=await call('/jobs',{method:'POST',body:data});
+    for(;;){
+      const j=await call('/jobs/'+id);$('status').textContent=j.status;
+      if(j.state==='error')break;
+      if(j.state==='done'){const url=base+'/files/'+id+'.mp4';$('out').innerHTML=`<video controls playsinline src="${url}"></video><p><a href="${url}">Download MP4</a></p>`;break}
+      await new Promise(r=>setTimeout(r,5000));
+    }
+  }catch(e){$('status').textContent='Failed: '+e.message+'. Check the address, password and that the notebook is running.'}
+  $('go').disabled=false;
+};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
